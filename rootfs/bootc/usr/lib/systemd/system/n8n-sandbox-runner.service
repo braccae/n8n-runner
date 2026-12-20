@@ -1,0 +1,28 @@
+[Unit]
+Description=n8n sandbox runner
+Documentation=https://github.com/n8n-io/n8n-sandbox-service
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+# runner.env is baked in as a template; an operator replaces the placeholders
+# on first boot. Keep the unit enabled so it starts as soon as it is valid.
+ConditionPathExists=/etc/n8n-sandbox/runner.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/n8n-sandbox/runner.env
+# Sandboxes are the only containers Docker manages on this host. Mirror the
+# bridge network the upstream dind entrypoint creates: inter-container
+# communication disabled, fixed bridge name.
+ExecStartPre=/bin/sh -c 'docker network inspect runner-bridge >/dev/null 2>&1 || docker network create --driver bridge --opt com.docker.network.bridge.enable_icc=false --opt com.docker.network.bridge.name=runner-bridge runner-bridge'
+ExecStart=/usr/local/bin/sandbox-runner
+Restart=always
+RestartSec=10s
+TimeoutStopSec=120s
+LimitNOFILE=1048576
+# Give the runner time to remove its sandbox containers before Docker stops.
+KillMode=mixed
+StateDirectory=n8n-sandbox-runner
+
+[Install]
+WantedBy=multi-user.target

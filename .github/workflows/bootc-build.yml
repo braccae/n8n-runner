@@ -1,0 +1,77 @@
+name: Bootc VM Image
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "bootc.Containerfile"
+      - "rootfs/bootc/**"
+      - "repos/**"
+      - ".github/workflows/bootc-build.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "bootc.Containerfile"
+      - "rootfs/bootc/**"
+      - "repos/**"
+      - ".github/workflows/bootc-build.yml"
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/n8n-sandbox-runner-bootc
+  IMAGE_DESC: "n8n sandbox runner bootc VM image"
+
+jobs:
+  build:
+    name: Build bootc image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: redhat-actions/podman-login@v2
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=ref,event=branch
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.description=${{ env.IMAGE_DESC }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}/blob/main/bootc.Containerfile
+            org.opencontainers.image.title=n8n-sandbox-runner-bootc
+            org.opencontainers.image.url=https://github.com/${{ github.repository }}
+            containers.bootc=1
+
+      - name: Build image
+        uses: redhat-actions/buildah-build@v2
+        id: build
+        with:
+          context: .
+          containerfiles: ./bootc.Containerfile
+          platforms: linux/amd64
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Push to registry
+        if: github.event_name != 'pull_request'
+        uses: redhat-actions/push-to-registry@v2
+        with:
+          image: ${{ steps.build.outputs.image }}
+          tags: ${{ steps.build.outputs.tags }}

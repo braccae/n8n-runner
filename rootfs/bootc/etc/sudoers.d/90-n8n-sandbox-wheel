@@ -1,0 +1,3 @@
+# Administrative user created by bootc-image-builder. There is no root
+# password on the image, so wheel members need passwordless sudo.
+%wheel ALL=(ALL) NOPASSWD: ALL
