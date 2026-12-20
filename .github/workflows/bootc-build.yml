@@ -59,7 +59,7 @@ jobs:
             containers.bootc=1
 
       - name: Build image
-        uses: redhat-actions/buildah-build@v2
+        uses: redhat-actions/buildah-build@v3
         id: build
         with:
           context: .
